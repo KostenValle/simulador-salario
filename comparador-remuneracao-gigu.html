@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GiGU - Comparador de Remuneração</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%2300C853'/><text x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='800' font-size='14'>GU</text></svg>" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #F3F4F9; }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type=number] { -moz-appearance: textfield; }
+    table { border-collapse: collapse; }
+    @media print {
+      body { background: #fff; }
+      input { border: none !important; background: transparent !important; }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState } = React;
+
+    const fmtBR = (n) => {
+      if (n === undefined || n === null || isNaN(n)) return "0";
+      return Math.round(Math.abs(n)).toLocaleString("pt-BR");
+    };
+    const fmtRS = (n) => {
+      if (!n && n !== 0) return "R$ 0";
+      return (n < 0 ? "- R$ " : "R$ ") + fmtBR(n);
+    };
+    const pct = (v) => {
+      if (!v || !isFinite(v)) return "0,0%";
+      return (v * 100).toFixed(1).replace(".", ",") + "%";
+    };
+
+    function MoneyInput({ value, onChange, prefix, suffix, decimals }) {
+      const [editing, setEditing] = useState(false);
+      const display = editing ? String(value) : (decimals
+        ? Number(value).toLocaleString("pt-BR", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
+        : fmtBR(value));
+      return (
+        <div style={{
+          display: "flex", alignItems: "stretch",
+          background: "#F5F6FA", borderRadius: 8,
+          border: "1px solid #E2E5F0", overflow: "hidden",
+        }}>
+          {prefix && (
+            <span style={{
+              display: "flex", alignItems: "center", padding: "0 10px",
+              background: "#ECEEF6", color: "#8B92B3",
+              fontSize: 13, fontWeight: 600, fontFamily: "'IBM Plex Mono', monospace",
+              borderRight: "1px solid #E2E5F0", userSelect: "none",
+            }}>{prefix}</span>
+          )}
+          <input
+            type={editing ? "number" : "text"}
+            value={display}
+            onFocus={() => setEditing(true)}
+            onBlur={() => setEditing(false)}
+            onChange={(e) => onChange(Number(e.target.value) || 0)}
+            style={{
+              flex: 1, padding: "10px 12px",
+              background: "transparent", border: "none", outline: "none",
+              color: "#1A1F3D", fontSize: 14, fontWeight: 600,
+              fontFamily: "'IBM Plex Mono', monospace", minWidth: 0, width: "100%",
+            }}
+          />
+          {suffix && (
+            <span style={{
+              display: "flex", alignItems: "center", padding: "0 10px",
+              color: "#8B92B3", fontSize: 12, fontWeight: 600,
+              fontFamily: "'IBM Plex Mono', monospace", userSelect: "none",
+            }}>{suffix}</span>
+          )}
+        </div>
+      );
+    }
+
+    function Field({ label, tag, children }) {
+      return (
+        <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <span style={{ fontSize: 11, fontWeight: 500, color: "#6B7194" }}>{label}</span>
+            {tag && (
+              <span style={{
+                fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1,
+                padding: "2px 7px", borderRadius: 4,
+                background: tag === "old" ? "#ECEEF6" : "rgba(0,200,83,0.1)",
+                color: tag === "old" ? "#8B92B3" : "#00913D",
+              }}>{tag === "old" ? "Antigo" : "Novo"}</span>
+            )}
+          </div>
+          {children}
+        </div>
+      );
+    }
+
+    function InfoBox({ label, value, detail, green }) {
+      return (
+        <div style={{
+          padding: "9px 12px", borderRadius: 8, flex: 1, minWidth: 0,
+          background: green ? "#F0FAF4" : "#F5F6FA",
+          border: green ? "1px solid #D1F0DE" : "1px solid #ECEEF6",
+        }}>
+          <div style={{
+            fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1,
+            color: green ? "#00913D" : "#8B92B3", marginBottom: 3,
+          }}>{label}</div>
+          <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 13, fontWeight: 600, color: green ? "#1A1F3D" : "#5E6487" }}>{value}</div>
+          {detail && <div style={{ fontSize: 10, color: "#9BA2C0", marginTop: 1, fontFamily: "'IBM Plex Mono', monospace" }}>{detail}</div>}
+        </div>
+      );
+    }
+
+    function Section({ dot, title, children }) {
+      return (
+        <div style={{ padding: "18px 20px", borderBottom: "1px solid #ECEEF6" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
+            <div style={{ width: 7, height: 7, borderRadius: "50%", background: dot, flexShrink: 0 }} />
+            <span style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 2, color: "#8B92B3" }}>{title}</span>
+          </div>
+          {children}
+        </div>
+      );
+    }
+
+    function KPI({ label, value, sub, color }) {
+      return (
+        <div style={{
+          flex: 1, minWidth: 140, padding: "14px 16px",
+          background: "#FFFFFF", borderRadius: 12,
+          border: "1px solid #E8EBF3", position: "relative", overflow: "hidden",
+          boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
+        }}>
+          <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 3, background: color }} />
+          <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1.2, color: "#8B92B3", marginBottom: 6 }}>{label}</div>
+          <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 17, fontWeight: 700, color, lineHeight: 1 }}>{value}</div>
+          {sub && <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: "#8B92B3", marginTop: 5, fontWeight: 500 }}>{sub}</div>}
+        </div>
+      );
+    }
+
+    function TRow({ label, oldV, newV, bold, indent }) {
+      const diff = newV - oldV;
+      const dp = oldV !== 0 ? diff / oldV : 0;
+      const pos = diff >= 0;
+      return (
+        <tr style={{ background: bold ? "#F7FBF8" : "transparent" }}>
+          <td style={{
+            padding: indent ? "9px 12px 9px 28px" : "10px 12px",
+            color: bold ? "#1A1F3D" : indent ? "#9BA2C0" : "#5E6487",
+            fontWeight: bold ? 700 : 400, fontSize: indent ? 12 : 13,
+            borderBottom: "1px solid #F0F1F7", whiteSpace: "nowrap",
+          }}>{label}</td>
+          <td style={{ padding: "10px 12px", textAlign: "right", fontFamily: "'IBM Plex Mono', monospace", color: "#6B7194", fontWeight: 500, fontSize: 13, borderBottom: "1px solid #F0F1F7", whiteSpace: "nowrap" }}>{fmtRS(oldV)}</td>
+          <td style={{ padding: "10px 12px", textAlign: "right", fontFamily: "'IBM Plex Mono', monospace", color: "#1A1F3D", fontWeight: 500, fontSize: 13, borderBottom: "1px solid #F0F1F7", whiteSpace: "nowrap" }}>{fmtRS(newV)}</td>
+          <td style={{ padding: "10px 12px", textAlign: "right", fontFamily: "'IBM Plex Mono', monospace", color: pos ? "#00913D" : "#C4320A", fontWeight: 600, fontSize: 13, borderBottom: "1px solid #F0F1F7", whiteSpace: "nowrap" }}>
+            {(pos ? "+" : "") + fmtRS(diff)}
+          </td>
+          <td style={{ padding: "10px 12px", textAlign: "right", fontFamily: "'IBM Plex Mono', monospace", color: pos ? "#00913D" : "#C4320A", fontSize: 11, fontWeight: 500, borderBottom: "1px solid #F0F1F7", whiteSpace: "nowrap" }}>
+            {(pos ? "\u25B2 " : "\u25BC ") + pct(Math.abs(dp))}
+          </td>
+        </tr>
+      );
+    }
+
+    function App() {
+      const [oldBase, setOldBase] = useState(4539);
+      const [newBase, setNewBase] = useState(5500);
+      const [benefitPct, setBenefitPct] = useState(20);
+      const [fixedOld, setFixedOld] = useState(1000);
+      const [ebitdaOld, setEbitdaOld] = useState(1000000);
+      const [ebitdaNew, setEbitdaNew] = useState(1000000);
+      const [quotaInd, setQuotaInd] = useState(100);
+      const [quotaTotal, setQuotaTotal] = useState(1000);
+      const [propNewPct, setPropNewPct] = useState(10);
+
+      const bPct = benefitPct / 100;
+      const propOld = quotaTotal > 0 ? quotaInd / quotaTotal : 0;
+      const propNew = propNewPct / 100;
+
+      const oldBen = oldBase * bPct;
+      const oldTC = oldBase + oldBen + fixedOld;
+      const oldCap = oldTC * 1.0;
+      const oldPool = ebitdaOld * 0.7;
+      const oldBCalc = propOld * oldPool;
+      const oldBEff = Math.min(oldBCalc, oldCap);
+      const oldTotal = oldTC + oldBEff;
+
+      const newBen = newBase * bPct;
+      const newTC = newBase + newBen + fixedOld;
+      const newCap = newBase * 0.75;
+      const newPool = ebitdaNew * 1.0;
+      const newBCalc = propNew * newPool;
+      const newBEff = Math.min(newBCalc, newCap);
+      const newTotal = newTC + newBEff;
+
+      const diff = newTotal - oldTotal;
+      const diffPct = oldTotal !== 0 ? diff / oldTotal : 0;
+      const pos = diff >= 0;
+      const capOld = oldBCalc > oldCap;
+      const capNew = newBCalc > newCap;
+
+      return (
+        <div style={{
+          minHeight: "100vh", background: "#F3F4F9",
+          color: "#1A1F3D", fontFamily: "'DM Sans', system-ui, sans-serif",
+        }}>
+          <div style={{ maxWidth: 800, margin: "0 auto", padding: "24px 16px" }}>
+
+            {/* HEADER */}
+            <div style={{
+              display: "flex", alignItems: "center", justifyContent: "space-between",
+              marginBottom: 20, paddingBottom: 16, borderBottom: "2px solid #1A1F3D",
+              flexWrap: "wrap", gap: 10,
+            }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <div style={{
+                  background: "linear-gradient(135deg, #00C853, #00913D)",
+                  borderRadius: 10, width: 38, height: 38,
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                  fontSize: 14, fontWeight: 800, color: "#FFF", letterSpacing: -0.5, flexShrink: 0,
+                }}>GU</div>
+                <div>
+                  <h1 style={{ fontSize: 20, fontWeight: 800, color: "#1A1F3D", letterSpacing: -0.5, lineHeight: 1.1 }}>
+                    Comparador de Remuneração
+                  </h1>
+                  <p style={{ fontSize: 11, color: "#8B92B3", fontWeight: 500, marginTop: 2 }}>
+                    {"Simulação interativa \u00B7 Modelo anterior vs. novo"}
+                  </p>
+                </div>
+              </div>
+              <div style={{
+                fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1.5,
+                color: "#00913D", background: "rgba(0,200,83,0.08)",
+                padding: "5px 12px", borderRadius: 5, border: "1px solid rgba(0,145,61,0.15)",
+              }}>Confidencial</div>
+            </div>
+
+            {/* VARIABLES */}
+            <div style={{
+              background: "#FFFFFF", borderRadius: 14,
+              border: "1px solid #E2E5F0", overflow: "hidden", marginBottom: 16,
+              boxShadow: "0 1px 4px rgba(0,0,0,0.04)",
+            }}>
+              {/* Remuneração Fixa */}
+              <Section dot="#00C853" title="Remuneração Fixa">
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                  <Field label="Salário Base" tag="old"><MoneyInput value={oldBase} onChange={setOldBase} prefix="R$" /></Field>
+                  <Field label="Salário Base Ajustado" tag="new"><MoneyInput value={newBase} onChange={setNewBase} prefix="R$" /></Field>
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 10 }}>
+                  <Field label={"Benefício (" + benefitPct + "% sobre base)"}><MoneyInput value={benefitPct} onChange={setBenefitPct} suffix="%" /></Field>
+                  <Field label="Parcela Fixa"><MoneyInput value={fixedOld} onChange={setFixedOld} prefix="R$" /></Field>
+                </div>
+                <div style={{ display: "flex", gap: 10, marginTop: 10 }}>
+                  <InfoBox label="Total Fixo Antigo" value={fmtRS(oldTC)} detail={fmtBR(oldBase) + " + " + fmtBR(oldBen) + " + " + fmtBR(fixedOld)} />
+                  <InfoBox label="Total Fixo Novo" value={fmtRS(newTC)} detail={fmtBR(newBase) + " + " + fmtBR(newBen) + " + " + fmtBR(fixedOld)} green />
+                </div>
+              </Section>
+
+              {/* EBITDA */}
+              <Section dot="#FFB300" title={"EBITDA & Pool de Bônus"}>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                  <Field label="EBITDA Ajustado" tag="old"><MoneyInput value={ebitdaOld} onChange={setEbitdaOld} prefix="R$" /></Field>
+                  <Field label="EBITDA" tag="new"><MoneyInput value={ebitdaNew} onChange={setEbitdaNew} prefix="R$" /></Field>
+                </div>
+                <div style={{ display: "flex", gap: 10, marginTop: 10 }}>
+                  <InfoBox label="Pool Antigo (70%)" value={fmtRS(oldPool)} />
+                  <InfoBox label="Pool Novo (100%)" value={fmtRS(newPool)} green />
+                </div>
+                <div style={{ marginTop: 10 }}>
+                  <div style={{ fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "#8B92B3", marginBottom: 6 }}>Tetos de Bônus Individual</div>
+                  <div style={{ display: "flex", gap: 10 }}>
+                    <InfoBox label="100% do Total Fixo" value={fmtRS(oldCap)} />
+                    <InfoBox label="75% do Base Ajustado" value={fmtRS(newCap)} green />
+                  </div>
+                </div>
+                <div style={{ marginTop: 10 }}>
+                  <div style={{ fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "#8B92B3", marginBottom: 6 }}>Remuneração Máxima Possível (Fixa + Teto Bônus)</div>
+                  <div style={{ display: "flex", gap: 10 }}>
+                    <InfoBox label="Máximo Antigo" value={fmtRS(oldTC + oldCap)} detail={"TC " + fmtBR(oldTC) + " + Teto " + fmtBR(oldCap)} />
+                    <InfoBox label="Máximo Novo" value={fmtRS(newTC + newCap)} detail={"TC " + fmtBR(newTC) + " + Teto " + fmtBR(newCap)} green />
+                  </div>
+                </div>
+              </Section>
+
+              {/* Proporcionalidade */}
+              <Section dot="#7C6AE8" title="Proporcionalidade">
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+                  <div style={{ padding: "14px", background: "#FAFAFD", borderRadius: 10, border: "1px solid #ECEEF6" }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+                      <span style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "#8B92B3" }}>Antigo (Cotas)</span>
+                      <span style={{ fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, padding: "2px 7px", borderRadius: 4, background: "#ECEEF6", color: "#8B92B3" }}>Antigo</span>
+                    </div>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                      <Field label="Cota Individual"><MoneyInput value={quotaInd} onChange={setQuotaInd} suffix="pts" /></Field>
+                      <Field label="Cota Total (empresa)"><MoneyInput value={quotaTotal} onChange={setQuotaTotal} suffix="pts" /></Field>
+                    </div>
+                    <div style={{
+                      marginTop: 10, padding: "10px 12px",
+                      background: "#F0EFF8", borderRadius: 6, border: "1px solid #E4DFFC",
+                      display: "flex", alignItems: "center", justifyContent: "space-between",
+                    }}>
+                      <span style={{ fontSize: 11, color: "#6B7194", fontWeight: 500 }}>Resultado</span>
+                      <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 16, fontWeight: 700, color: "#7C6AE8" }}>
+                        {(propOld * 100).toFixed(2).replace(".", ",") + "%"}
+                      </span>
+                    </div>
+                  </div>
+                  <div style={{ padding: "14px", background: "#F0FAF4", borderRadius: 10, border: "1px solid #D1F0DE" }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+                      <span style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "#00913D" }}>Novo (Percentual)</span>
+                      <span style={{ fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, padding: "2px 7px", borderRadius: 4, background: "rgba(0,200,83,0.1)", color: "#00913D" }}>Novo</span>
+                    </div>
+                    <Field label="Percentual de participação">
+                      <MoneyInput value={propNewPct} onChange={setPropNewPct} suffix="%" decimals={2} />
+                    </Field>
+                    <div style={{
+                      marginTop: 10, padding: "10px 12px",
+                      background: "rgba(0,200,83,0.06)", borderRadius: 6, border: "1px solid #D1F0DE",
+                      display: "flex", alignItems: "center", justifyContent: "space-between",
+                    }}>
+                      <span style={{ fontSize: 11, color: "#00913D", fontWeight: 500 }}>Resultado</span>
+                      <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 16, fontWeight: 700, color: "#00913D" }}>
+                        {(propNew * 100).toFixed(2).replace(".", ",") + "%"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </Section>
+
+              {/* Bônus Individual */}
+              <Section dot="#FF8F00" title="Bônus Individual">
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+                  <div style={{ padding: "14px", background: "#FAFAFD", borderRadius: 10, border: "1px solid #ECEEF6" }}>
+                    <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "#8B92B3", marginBottom: 8 }}>Bônus Antigo</div>
+                    <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 20, fontWeight: 700, color: "#5E6487" }}>{fmtRS(oldBEff)}</div>
+                    <div style={{ fontSize: 10, color: "#9BA2C0", marginTop: 4, fontFamily: "'IBM Plex Mono', monospace" }}>
+                      {capOld
+                        ? "Limitado ao teto de " + fmtRS(oldCap)
+                        : (propOld * 100).toFixed(2).replace(".", ",") + "% \u00D7 " + fmtBR(oldPool)}
+                    </div>
+                  </div>
+                  <div style={{ padding: "14px", background: "#F0FAF4", borderRadius: 10, border: "1px solid #D1F0DE" }}>
+                    <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "#00913D", marginBottom: 8 }}>Bônus Novo</div>
+                    <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 20, fontWeight: 700, color: "#1A1F3D" }}>{fmtRS(newBEff)}</div>
+                    <div style={{ fontSize: 10, color: "#9BA2C0", marginTop: 4, fontFamily: "'IBM Plex Mono', monospace" }}>
+                      {capNew
+                        ? "Limitado ao teto de " + fmtRS(newCap)
+                        : (propNew * 100).toFixed(2).replace(".", ",") + "% \u00D7 " + fmtBR(newPool)}
+                    </div>
+                  </div>
+                </div>
+              </Section>
+
+              {/* Fórmulas */}
+              <Section dot="#E8696A" title="Fórmulas">
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+                  <div>
+                    <div style={{ fontSize: 10, fontWeight: 700, color: "#5E6487", marginBottom: 6, textTransform: "uppercase", letterSpacing: 1 }}>Modelo Antigo</div>
+                    <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: "#8B92B3", lineHeight: 2 }}>
+                      <div>{"TC = Base + Ben + Fixo"}</div>
+                      <div>{"Pool = EBITDA_aj \u00D7 70%"}</div>
+                      <div>{"B\u00F4nus = (Ind \u00F7 Total) \u00D7 Pool"}</div>
+                      <div>{"Teto = TC \u00D7 100%"}</div>
+                    </div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 10, fontWeight: 700, color: "#00913D", marginBottom: 6, textTransform: "uppercase", letterSpacing: 1 }}>Modelo Novo</div>
+                    <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: "#8B92B3", lineHeight: 2 }}>
+                      <div>{"TC = Base_aj + Ben + Fixo"}</div>
+                      <div>{"Pool = EBITDA \u00D7 100%"}</div>
+                      <div>{"B\u00F4nus = % particip. \u00D7 Pool"}</div>
+                      <div>{"Teto = Base_aj \u00D7 75%"}</div>
+                    </div>
+                  </div>
+                </div>
+              </Section>
+            </div>
+
+            {/* KPI CARDS */}
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginBottom: 16 }}>
+              <KPI label="Total Mensal Antigo" value={fmtRS(oldTotal)} sub={"Anual: " + fmtRS(oldTotal * 12)} color="#5E6487" />
+              <KPI label="Total Mensal Novo" value={fmtRS(newTotal)} sub={"Anual: " + fmtRS(newTotal * 12)} color="#00913D" />
+              <KPI label="Diferença Mensal" value={(pos ? "+" : "") + fmtRS(diff)} sub={(pos ? "\u25B2 " : "\u25BC ") + pct(Math.abs(diffPct))} color={pos ? "#00913D" : "#C4320A"} />
+            </div>
+
+            {/* TABLE */}
+            <div style={{
+              background: "#FFFFFF", borderRadius: 14,
+              border: "1px solid #E2E5F0", overflow: "hidden",
+              boxShadow: "0 1px 4px rgba(0,0,0,0.04)",
+            }}>
+              <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
+                <table style={{ width: "100%", minWidth: 620 }}>
+                  <thead>
+                    <tr style={{ background: "#1A1F3D" }}>
+                      <th style={{ padding: "12px", textAlign: "left", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1.5, color: "rgba(255,255,255,0.75)", whiteSpace: "nowrap" }}>Componente</th>
+                      <th style={{ padding: "12px", textAlign: "right", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1.5, color: "rgba(255,255,255,0.75)", whiteSpace: "nowrap" }}>Antigo</th>
+                      <th style={{ padding: "12px", textAlign: "right", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1.5, color: "rgba(255,255,255,0.75)", whiteSpace: "nowrap" }}>Novo</th>
+                      <th style={{ padding: "12px", textAlign: "right", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1.5, color: "rgba(255,255,255,0.75)", whiteSpace: "nowrap" }}>Diferença</th>
+                      <th style={{ padding: "12px", textAlign: "right", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1.5, color: "rgba(255,255,255,0.75)", whiteSpace: "nowrap" }}>Var %</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <TRow label="Salário Base" oldV={oldBase} newV={newBase} />
+                    <TRow label={"Benefício (" + benefitPct + "%)"} oldV={oldBen} newV={newBen} indent />
+                    <TRow label="Parcela Fixa" oldV={fixedOld} newV={fixedOld} indent />
+                    <TRow label="Total Fixo (s/ bônus)" oldV={oldTC} newV={newTC} bold />
+
+                    <tr><td colSpan={5} style={{ height: 1, background: "#E2E5F0", padding: 0 }}></td></tr>
+
+                    <TRow label="Pool de Bônus (empresa)" oldV={oldPool} newV={newPool} />
+                    <TRow label="Bônus Calculado (proporcional)" oldV={oldBCalc} newV={newBCalc} indent />
+
+                    <tr>
+                      <td style={{ padding: "7px 12px 7px 28px", fontSize: 11, color: "#9BA2C0", borderBottom: "1px solid #F0F1F7", whiteSpace: "nowrap" }}>Teto aplicável</td>
+                      <td style={{ padding: "7px 12px", textAlign: "right", fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: "#9BA2C0", borderBottom: "1px solid #F0F1F7", whiteSpace: "nowrap" }}>{fmtRS(oldCap)}</td>
+                      <td style={{ padding: "7px 12px", textAlign: "right", fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: "#9BA2C0", borderBottom: "1px solid #F0F1F7", whiteSpace: "nowrap" }}>{fmtRS(newCap)}</td>
+                      <td style={{ borderBottom: "1px solid #F0F1F7" }}></td>
+                      <td style={{ borderBottom: "1px solid #F0F1F7" }}></td>
+                    </tr>
+
+                    {(capOld || capNew) ? (
+                      <tr>
+                        <td colSpan={5} style={{
+                          padding: "7px 12px 7px 28px", fontSize: 11, fontWeight: 600,
+                          color: "#B45309", background: "#FFFBEB", borderBottom: "1px solid #F0F1F7",
+                        }}>
+                          {"\u26A0 Bônus limitado pelo teto" + (capOld ? " (antigo)" : "") + (capNew ? " (novo)" : "")}
+                        </td>
+                      </tr>
+                    ) : null}
+
+                    <TRow label="Bônus Efetivo" oldV={oldBEff} newV={newBEff} bold />
+
+                    <tr><td colSpan={5} style={{ height: 1, background: "#E2E5F0", padding: 0 }}></td></tr>
+
+                    <tr style={{ background: "#1A1F3D" }}>
+                      <td style={{ padding: "14px 12px", fontSize: 14, fontWeight: 800, color: "#FFF", whiteSpace: "nowrap" }}>REMUNERAÇÃO TOTAL</td>
+                      <td style={{ padding: "14px 12px", textAlign: "right", fontFamily: "'IBM Plex Mono', monospace", fontWeight: 700, color: "#FFF", fontSize: 14, whiteSpace: "nowrap" }}>{fmtRS(oldTotal)}</td>
+                      <td style={{ padding: "14px 12px", textAlign: "right", fontFamily: "'IBM Plex Mono', monospace", fontWeight: 700, color: "#FFF", fontSize: 14, whiteSpace: "nowrap" }}>{fmtRS(newTotal)}</td>
+                      <td style={{ padding: "14px 12px", textAlign: "right", fontFamily: "'IBM Plex Mono', monospace", fontWeight: 700, color: pos ? "#69F0AE" : "#FF8A80", fontSize: 14, whiteSpace: "nowrap" }}>
+                        {(pos ? "+" : "") + fmtRS(diff)}
+                      </td>
+                      <td style={{ padding: "14px 12px", textAlign: "right", fontFamily: "'IBM Plex Mono', monospace", fontWeight: 600, color: pos ? "#69F0AE" : "#FF8A80", fontSize: 12, whiteSpace: "nowrap" }}>
+                        {(pos ? "\u25B2 " : "\u25BC ") + pct(Math.abs(diffPct))}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div style={{ textAlign: "center", marginTop: 14, fontSize: 11, color: "#B4BAD4" }}>
+              {"Valores mensais \u00B7 Ajuste as variáveis no painel acima para simular cenários"}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
